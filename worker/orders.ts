@@ -367,6 +367,19 @@ export async function applyStatus(env: Env, o: OrderRow, st: NpStatus): Promise<
       env.DB.prepare("UPDATE orders SET refund = ?2, refunded = 1 WHERE id = ?1 AND refunded = 0").bind(o.id, refund),
       ...creditRefundStmts(env, o.id, now),
     ]);
+  } else if (o.refunded && status !== o.status && (status === "partial" || status === "cancelled")) {
+    // Settled already (e.g. completed), then NotPanel canceled or partly refunded it later: the user gets the rest of
+    // what this status refunds. Whatever was refunded before (an admin refund included) is never paid twice.
+    const extra = refundFor(o, status, remains, st) - o.refund;
+    if (extra > 0) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE orders SET refund = refund + ?3 WHERE id = ?1 AND refund = ?2").bind(o.id, o.refund, extra),
+        env.DB.prepare(
+          "INSERT INTO ledger (user_id, delta, kind, ref, note, created_at) SELECT ?1, ?2, 'refund', ?3, 'late', ?4 WHERE changes() = 1",
+        ).bind(o.user_id, extra, o.id, now),
+        env.DB.prepare("UPDATE users SET balance = balance + ?2 WHERE id = ?1 AND changes() = 1").bind(o.user_id, extra),
+      ]);
+    }
   }
   const updated = (await getOrderRow(env, o.id))!;
   if (FINAL_STATUSES.includes(status) && updated.notified_status !== status) await notifyOrder(env, updated);

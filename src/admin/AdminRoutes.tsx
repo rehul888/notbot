@@ -1417,7 +1417,7 @@ function ledgerLine(r: LedgerRow): { title: string; href?: string } {
     case "order":
       return { title: `Order${ref}`, href: r.ref ? `/admin/orders?q=${r.ref}` : undefined };
     case "refund":
-      return { title: `${r.note === "admin" ? "Refund by admin" : "Refund"} · order${ref}`, href: r.ref ? `/admin/orders?q=${r.ref}` : undefined };
+      return { title: `${r.note === "admin" ? "Refund by admin" : r.note === "late" ? "Late refund from NotPanel" : "Refund"} · order${ref}`, href: r.ref ? `/admin/orders?q=${r.ref}` : undefined };
     case "stars_refund":
       return { title: `Stars sent back to Telegram · payment${ref}`, href: r.ref ? `/admin/payments?q=${r.ref}` : undefined };
     case "referral":

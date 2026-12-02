@@ -176,3 +176,31 @@ describe("orders NotPanel never answered", () => {
     expect(row(db)).toMatchObject({ status: "failed", error: "DRIP_FEED_INVALID", error_detail: "Each run must be at least 10", refunded: 1 });
   });
 });
+
+describe("NotPanel refunds an order after it was settled", () => {
+  const order = (db: DatabaseSync) => db.prepare("SELECT * FROM orders WHERE id = 1").get() as never;
+  const cancel = { status: "Canceled", status_key: "canceled", remains: 0, reason_code: "admin_refund" };
+
+  it("refunds a completed order that NotPanel cancels days later, once", async () => {
+    const { env, db } = d1();
+    seed(db, { balance: 0, charge: 24000, amount: 25975 }); // completed, refund 0
+    db.exec("UPDATE orders SET np_order_id = 77, refunded = 1");
+    await applyStatus(env, order(db), cancel);
+    expect(row(db, "SELECT status, refund FROM orders")).toEqual({ status: "cancelled", refund: 24000 });
+    expect(row(db, "SELECT balance FROM users").balance).toBe(24000);
+    expect(row(db, "SELECT kind, note, delta FROM ledger")).toEqual({ kind: "refund", note: "late", delta: 24000 });
+    // The same event again (webhooks arrive at least once) pays nothing more
+    await applyStatus(env, order(db), cancel);
+    expect(row(db, "SELECT balance FROM users").balance).toBe(24000);
+  });
+
+  it("pays only what an earlier refund didn't cover", async () => {
+    const { env, db } = d1();
+    seed(db, { balance: 0, charge: 24000, orderRefund: 8000, amount: 25975 }); // admin refunded 8,000 already
+    db.exec("UPDATE orders SET np_order_id = 77");
+    await applyStatus(env, order(db), cancel);
+    expect(row(db, "SELECT refund FROM orders").refund).toBe(24000);
+    expect(row(db, "SELECT balance FROM users").balance).toBe(16000);
+  });
+});
+
