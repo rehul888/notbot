@@ -8,6 +8,8 @@ vi.mock("../worker/settings", async (orig) => ({
   getSettings: vi.fn(async () => (await orig<typeof import("../worker/settings")>()).DEFAULTS),
 }));
 vi.mock("../worker/notpanel", async (orig) => ({ ...(await orig<typeof import("../worker/notpanel")>()), npCall: vi.fn() }));
+vi.mock("../worker/alerts", async (orig) => ({ ...(await orig<typeof import("../worker/alerts")>()), alertAdmins: vi.fn() }));
+const { alertAdmins } = await import("../worker/alerts");
 const { tg } = await import("../worker/telegram");
 const { npCall, NotPanelError } = await import("../worker/notpanel");
 const { refundOrderToBalance, refundPayment } = await import("../worker/payments");
@@ -201,6 +203,37 @@ describe("NotPanel refunds an order after it was settled", () => {
     await applyStatus(env, order(db), cancel);
     expect(row(db, "SELECT refund FROM orders").refund).toBe(24000);
     expect(row(db, "SELECT balance FROM users").balance).toBe(16000);
+  });
+});
+
+describe("alerts when an order can't be placed yet", () => {
+  const row = (db: DatabaseSync) => db.prepare("SELECT * FROM orders WHERE id = 1").get() as never;
+  const resend = async (err: unknown) => {
+    const { env, db } = d1();
+    seed(db, { balance: 0, charge: 24000, amount: 25975 });
+    db.exec(`UPDATE orders SET status = 'submitting', refund = 0, refunded = 0, np_order_id = NULL, resent_at = NULL, created_at = ${Math.floor(Date.now() / 1000) - 300}`);
+    vi.mocked(npCall).mockReset().mockRejectedValueOnce(new NotPanelError("Order not found", "ORDER_NOT_FOUND", false, 404)).mockRejectedValueOnce(err);
+    vi.mocked(alertAdmins).mockReset();
+    await refreshOrder(env, row(db));
+    expect(row(db)).toMatchObject({ status: "submitting" }); // still waiting, not refunded yet
+    return vi.mocked(alertAdmins).mock.calls.map((c) => [c[1], c[2]]);
+  };
+
+  it("sends nothing when another order for the link is still running", async () => {
+    expect(await resend(new NotPanelError("An order for this link is still running. Wait until it finishes.", "LINK_BUSY", true, 409))).toEqual([]);
+  });
+
+  it("says NotPanel didn't answer only when it really didn't", async () => {
+    const [[kind, text]] = await resend(new NotPanelError("NotPanel unreachable: timeout", "NETWORK", true, 0));
+    expect(kind).toBe("no_answer");
+    expect(text).toContain("didn't answer");
+  });
+
+  it("blames our own database, not NotPanel, for a database error", async () => {
+    const [[kind, text]] = await resend(new Error("D1_ERROR: internal error"));
+    expect(kind).toBe("db_error");
+    expect(text).toContain("Cloudflare's database");
+    expect(text).not.toContain("NotPanel didn't answer");
   });
 });
 

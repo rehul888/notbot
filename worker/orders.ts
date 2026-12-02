@@ -190,13 +190,27 @@ function refusalDetail(e: NotPanelError): string | null {
   return text ? text.trim().slice(0, 300) : null;
 }
 
-/** Tells the admins (at most every 6 hours) that NotPanel didn't answer an order. */
-function alertNoAnswer(env: Env, id: number, why: string): Promise<void> {
-  return alertAdmins(
-    env,
-    "no_answer",
-    `NotPanel didn't answer when order <b>#${id}</b> was sent (${why.replace(/[<>&]/g, "").slice(0, 120)}). The bot asks NotPanel again and resends it once; if NotPanel still has no such order, the customer is refunded automatically. If this keeps happening, check notpanel.com.`,
-  );
+/** NotPanel codes that mean "no answer" (the request may or may not have arrived), not a reply */
+const NO_REPLY = (code: string) => code === "NETWORK" || code === "BAD_RESPONSE" || code.startsWith("HTTP_");
+
+/**
+ * Tells the admins (each kind at most every 6 hours) why an order is still waiting to be placed, in the right words:
+ * NotPanel didn't answer, NotPanel asked to try again later, or our own database failed while saving it. A busy link
+ * (another order for it is still running) is normal and handled, so it sends nothing.
+ */
+function alertUnplaced(env: Env, id: number, e: unknown): Promise<void> {
+  const why = ((e as Error).message ?? String(e)).replace(/[<>&]/g, "").slice(0, 120);
+  const after = "The bot checks with NotPanel again and resends it once; if NotPanel still has no such order, the customer is refunded automatically.";
+  if (!(e instanceof NotPanelError))
+    return alertAdmins(
+      env,
+      "db_error",
+      `A short error on our side (Cloudflare's database) while saving order <b>#${id}</b> (${why}). NotPanel may already have the order: the bot finds it by its request ID within a few minutes, so nothing is placed twice. If this keeps happening, check Cloudflare's status page.`,
+    );
+  if (e.code === "LINK_BUSY") return Promise.resolve();
+  if (NO_REPLY(e.code))
+    return alertAdmins(env, "no_answer", `NotPanel didn't answer when order <b>#${id}</b> was sent (${why}). ${after} If this keeps happening, check notpanel.com.`);
+  return alertAdmins(env, "no_answer", `NotPanel asked to try order <b>#${id}</b> again later (${why}). ${after}`);
 }
 
 /**
@@ -258,9 +272,8 @@ async function submitOrder(
       // Supplier details are never shown to users
       throw new OrderError(shop ? "SERVICE_UNAVAILABLE" : e.code, shop ? undefined : e.details);
     }
-    const why = (e as Error).message;
-    console.warn("order submit pending recovery", id, why);
-    await alertNoAnswer(env, id, why);
+    console.warn("order submit pending recovery", id, (e as Error).message);
+    await alertUnplaced(env, id, e);
     return false;
   }
 }
