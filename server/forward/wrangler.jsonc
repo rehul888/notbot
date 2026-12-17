@@ -1,0 +1,14 @@
+{
+  // Replaces the Worker with the pass-through in index.js (docs/server.md). Deploy with your server's address:
+  //   npx wrangler deploy -c server/forward/wrangler.jsonc --var TARGET:https://your-address
+  // "npm run deploy" puts the full Worker back.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "notpanel-miniapp",
+  "main": "index.js",
+  "compatibility_date": "2026-10-12",
+  "observability": { "enabled": true },
+  // The database stays attached (unused), so going back finds it again
+  "d1_databases": [{ "binding": "DB", "database_name": "notpanel" }],
+  // No every-minute job here: only the server may poll orders, or both would refund them
+  "triggers": { "crons": [] }
+}

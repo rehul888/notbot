@@ -1,0 +1,11 @@
+[Unit]
+Description=NotBot database backup
+
+[Service]
+Type=oneshot
+User=notbot
+Group=notbot
+ExecStart=/srv/notbot/node/bin/node /srv/notbot/current/deploy/backup.mjs /srv/notbot/data/bot.db /srv/notbot/backups
+Nice=10
+IOSchedulingClass=idle
+UMask=0077

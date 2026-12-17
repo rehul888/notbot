@@ -10,13 +10,13 @@ export const MIGRATIONS: [string, string][] = Object.entries(FILES)
   .map(([path, sql]): [string, string] => [path.split("/").pop()!, sql])
   .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)); // not localeCompare: Intl is slow to start in a Worker
 
-/** SQL file → statements. Our migrations only use ";" to end statements; whole-line "--" comments are dropped first. */
+/** SQL file → statements. Our migrations end a statement with ";" at the end of a line, maybe followed by a comment. */
 export function splitSql(sql: string): string[] {
   return sql
     .split("\n")
     .filter((line) => !/^\s*--/.test(line))
     .join("\n")
-    .split(/;\s*(?:\n|$)/)
+    .split(/;[ \t]*(?:--[^\n]*)?(?:\n|$)/)
     .map((s) => s.trim())
     .filter(Boolean);
 }
