@@ -2,7 +2,11 @@
 
 - Stack: Preact + Vite (Mini App, `src/`), Hono on Cloudflare Workers (`worker/`), D1 (`migrations/`). One Worker serves
   the app, API, bot webhook and NotPanel webhook on one origin (required by Telegram's Mini App origin hardening).
-- Must stay within the Cloudflare **free plan**: 10 ms CPU per request/cron, 50 subrequests, low D1 writes. Never parse
+- It also runs on a normal server (Node 24 + SQLite, `server/`, guide in `docs/server.md`): `server/` stands in for
+  Cloudflare and `worker/` must stay free of anything that needs either platform. One SQL statement per `prepare()`.
+- One copy only: a deployment that moved to a server keeps `server/forward/` on its old Worker. There, update with
+  `server/deploy/deploy.sh <host>` and never run `npm run deploy` (it would start a second bot on the old database).
+- On Cloudflare it must stay within the **free plan**: 10 ms CPU per request/cron, 50 subrequests, low D1 writes. Never parse
   NotPanel's full `services` list in one run; the sync walks the paged `catalog` (`worker/sync.ts`).
 - Money is integer micro-USD everywhere (balances, ledger, charges, refunds, payment credits, rewards, costs). Users
   only ever see whole Telegram Stars, converted with `shared/stars.ts` (prices rounded up, balances rounded down); a
