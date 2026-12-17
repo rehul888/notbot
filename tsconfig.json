@@ -16,5 +16,5 @@
     "noEmit": true,
     "paths": { "react": ["./node_modules/preact/compat/"], "react-dom": ["./node_modules/preact/compat/"] }
   },
-  "include": ["src", "worker", "shared", "server", "test", "vite.config.ts", "vite.server.config.ts"]
+  "include": ["src", "worker", "shared", "test", "vite.config.ts"]
 }

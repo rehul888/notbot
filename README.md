@@ -77,10 +77,6 @@ That's it. Telegram Stars payments need no extra setup.
 > **Note:** a few profile options can only be set in @BotFather (the bot's profile photo, and making the Mini App the
 > bot's "main app"). They're optional.
 
-### On your own server instead of Cloudflare
-
-The same code runs on a Linux server with Node 24, without Cloudflare's daily limits: see [docs/server.md](docs/server.md).
-
 ### Deploying your own copy of the repository instead
 
 If you copied this repository into your GitHub and connect it in Cloudflare (**Workers & Pages → Create → Import a

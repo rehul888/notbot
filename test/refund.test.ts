@@ -232,7 +232,7 @@ describe("alerts when an order can't be placed yet", () => {
   it("blames our own database, not NotPanel, for a database error", async () => {
     const [[kind, text]] = await resend(new Error("D1_ERROR: internal error"));
     expect(kind).toBe("db_error");
-    expect(text).toContain("the bot's own database");
+    expect(text).toContain("Cloudflare's database");
     expect(text).not.toContain("NotPanel didn't answer");
   });
 });

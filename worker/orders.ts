@@ -205,7 +205,7 @@ function alertUnplaced(env: Env, id: number, e: unknown): Promise<void> {
     return alertAdmins(
       env,
       "db_error",
-      `A short error on our side (the bot's own database) while saving order <b>#${id}</b> (${why}). NotPanel may already have the order: the bot finds it by its request ID within a few minutes, so nothing is placed twice. If this keeps happening, check where the bot is hosted.`,
+      `A short error on our side (Cloudflare's database) while saving order <b>#${id}</b> (${why}). NotPanel may already have the order: the bot finds it by its request ID within a few minutes, so nothing is placed twice. If this keeps happening, check Cloudflare's status page.`,
     );
   if (e.code === "LINK_BUSY") return Promise.resolve();
   if (NO_REPLY(e.code))
